@@ -17,6 +17,13 @@ import pickledb
 
 MAX_WIDTH = 2048
 
+VERBOSE = False
+
+
+def log(*args):
+    if VERBOSE:
+        print(*args)
+
 
 def die():
     sys.exit(1)
@@ -30,7 +37,7 @@ def join_str(delim, tokens):
 
 def load_yaml_file(file_path):
     try:
-        print('reading %s'%file_path)
+        log('reading %s'%file_path)
         f = open(file_path, 'r')
     except:
         print('failed to load %s'%file_path)
@@ -57,13 +64,13 @@ class InfoDb:
     def __init__(self, info_db_path):
         self.db = None
         if info_db_path:
-            print('using info db:', info_db_path)
+            log('using info db:', info_db_path)
             self.db = pickledb.load(info_db_path, False)
     def get_info(self, image_path):
         if self.db:
             d_image_info:dict = self.db.get(image_path)
             if d_image_info is not False:
-                print(image_path, 'found in infodb')
+                log(image_path, 'found in infodb')
                 #img_id:int = d_image_info['id']
                 img_desc:str = d_image_info['desc']
                 l_img_source:list = d_image_info['source']
@@ -72,7 +79,7 @@ class InfoDb:
                     src_joined = 'Source: ' + join_str(' | ', l_img_source)
                 return join_str('\n', (img_desc, src_joined))
             else:
-                print(image_path, 'not in infodb')
+                log(image_path, 'not in infodb')
         return ''
 
 
@@ -88,12 +95,12 @@ class ImageEnumeratorBase:
     def __init__(self, image_dir):
         self.visited_db = pickledb.load('visited.pickledb', True)
         # enumerate all images in the tree
-        print('enumerating files in image dir...')
+        log('enumerating files in image dir...')
         self.image_list = ImageEnumeratorBase.get_file_list(image_dir)
-        print('found %d files'%len(self.image_list))
+        log('found %d files'%len(self.image_list))
         # reject unknown and visited elements
         self.image_list = [x for x in self.image_list if not self.is_visited(x) and is_supported_image_file(x)]
-        print('after rejection %d images left'%len(self.image_list))
+        log('after rejection %d images left'%len(self.image_list))
 
 
     def is_visited(self, image_path) -> bool:
@@ -115,7 +122,7 @@ class RandomImageEnumerator(ImageEnumeratorBase):
         super().__init__(image_dir)
     def get(self) -> str:
         choice = random.choice(self.image_list) if len(self.image_list) > 0 else None
-        print('randomly selected file %s'%choice)
+        log('randomly selected file %s'%choice)
         return choice
 
 
@@ -125,7 +132,7 @@ class SequentialImageEnumerator(ImageEnumeratorBase):
         self.image_list.sort(key=str.casefold)
     def get(self) -> str:
         choice = self.image_list[0] if len(self.image_list) > 0 else None
-        print('selected file by order %s'%choice)
+        log('selected file by order %s'%choice)
         return choice
 
 
@@ -147,7 +154,7 @@ def resize_if_needed(image_path):
         new_height = height * difference_percent
         im = im.resize((int(MAX_WIDTH), int(new_height)))
         temp_file_path = os.path.join(tempfile._get_default_tempdir(), next(tempfile._get_candidate_names())+'.jpg')
-        print('saving temporary resized image as %s'%temp_file_path)
+        log('saving temporary resized image as %s'%temp_file_path)
         im.save(temp_file_path)
         return temp_file_path
     else:
@@ -162,10 +169,12 @@ def extract_tags_from_path(image_dir:str, image_path:str) -> str:
 
 
 def main():
+    global VERBOSE
+    VERBOSE = '--verbose' in sys.argv
     config = load_yaml_file('config.yaml')
     secrets = load_yaml_file(config['secrets'])
 
-    print('contacting server...')
+    log('contacting server...')
     comm = ServerComm(secrets, config['toot_visibility'])
     infodb = InfoDb(config['infodb'])
 
@@ -217,7 +226,7 @@ def main():
         if retries == 0:
             print('giving up!')
         else:
-            print('posted')
+            log('posted')
             # Mark as visited so we dont post twice.
             # Do this only if posting is successful.
             image_provider.set_visited(image_path)
@@ -225,7 +234,7 @@ def main():
         if image_path_resized:
             os.remove(image_path_resized)
     else:
-        print('nothing to post: already at the end of the sequence')
+        log('nothing to post: already at the end of the sequence')
 
 
 
